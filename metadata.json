@@ -1,0 +1,6 @@
+{
+  "name": "Savora",
+  "description": "Savora unites collective CrowdDrop dining, zero-waste bakery surplus & mystery surprise bags, daily homemade tiffin subscriptions, subsidized NGO charity meals, and effortless group bill splitting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

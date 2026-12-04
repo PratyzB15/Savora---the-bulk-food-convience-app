@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes receiptRollDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-100%) scaleY(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(10px) scaleY(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+@keyframes stickerStamp {
+  0% {
+    opacity: 0.2;
+    transform: scale(1.65) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-receipt-roll {
+  transform-origin: top center;
+  animation: receiptRollDown 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sticker-stamp {
+  animation: stickerStamp 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit,
+  .animate-orbit-reverse,
+  .animate-receipt-roll,
+  .animate-sticker-stamp {
+    animation: none !important;
+  }
+}
