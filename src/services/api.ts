@@ -11,12 +11,10 @@ import type {
   TiffinVendor,
 } from '../types/index.ts';
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || ''
-).replace(/\/+$/, '');
+
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${url}`, {
+  const response = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
