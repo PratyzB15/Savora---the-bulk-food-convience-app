@@ -1,33 +1,19 @@
-import express from 'express';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
-import { createApiApp } from './server/app.ts';
+import http from 'http';
+import next from 'next';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const dev = process.env.NODE_ENV !== 'production';
+const hostname = '0.0.0.0';
+const port = 3000;
 
-async function startServer() {
-  const app = createApiApp();
-  const PORT = 3000;
+const app = next({ dev, hostname, port });
+const handle = app.getRequestHandler();
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+app.prepare().then(() => {
+  http
+    .createServer((req, res) => {
+      handle(req, res);
+    })
+    .listen(port, hostname, () => {
+      console.log(`Savora Next.js server listening on http://localhost:${port}`);
     });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Savora server listening on http://localhost:${PORT}`);
-  });
-}
-
-startServer();
+});
