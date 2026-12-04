@@ -25,6 +25,9 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   return data as T;
 }
 
+let latestTokens: TokenSticker[] = [];
+let latestSplits: GroupSplitRecord[] = [];
+
 export const api = {
   getCrowdDrops: () => requestJson<{ items: CrowdDropItem[] }>('/api/crowddrops'),
 
@@ -95,9 +98,13 @@ export const api = {
 
   getTiffins: () => requestJson<{ vendors: TiffinVendor[] }>('/api/tiffin'),
 
-  getSplits: () => requestJson<{ splits: GroupSplitRecord[] }>('/api/splits'),
+  getSplits: async () => {
+    const res = await requestJson<{ splits: GroupSplitRecord[] }>('/api/splits');
+    latestSplits = res.splits;
+    return res;
+  },
 
-  createSplit: (payload: {
+  createSplit: async (payload: {
     mode: 'even' | 'by_item';
     totalAmount: number;
     discountApplied: number;
@@ -108,29 +115,39 @@ export const api = {
       paid: boolean;
       assignedItems: string[];
     }[];
-  }) =>
-    requestJson<{ split: GroupSplitRecord }>('/api/splits', {
+  }) => {
+    const res = await requestJson<{ split: GroupSplitRecord }>('/api/splits', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    latestSplits = [res.split, ...latestSplits];
+    return res;
+  },
 
-  markSplitPaid: (splitId: string, participantId: string) =>
-    requestJson<{ split: GroupSplitRecord }>(`/api/splits/${splitId}/pay`, {
+  markSplitPaid: async (splitId: string, participantId: string) => {
+    const knownSplit = latestSplits.find((s) => s.id === splitId);
+    const res = await requestJson<{ split: GroupSplitRecord }>(`/api/splits/${splitId}/pay`, {
       method: 'POST',
-      body: JSON.stringify({ participantId }),
-    }),
+      body: JSON.stringify({ participantId, knownSplit }),
+    });
+    latestSplits = latestSplits.map((s) => (s.id === splitId ? res.split : s));
+    return res;
+  },
 
-  getTokens: () =>
-    requestJson<{
+  getTokens: async () => {
+    const res = await requestJson<{
       tokens: TokenSticker[];
       totalPoints: number;
       unlockedDiscountPct: number;
       freeDessertUnlocked: boolean;
       freeDessertName: string | null;
-    }>('/api/tokens'),
+    }>('/api/tokens');
+    latestTokens = res.tokens;
+    return res;
+  },
 
-  earnToken: (kind: TokenKind, sourceLabel: string) =>
-    requestJson<{
+  earnToken: async (kind: TokenKind, sourceLabel: string) => {
+    const res = await requestJson<{
       token: TokenSticker;
       tokens: TokenSticker[];
       totalPoints: number;
@@ -139,11 +156,14 @@ export const api = {
       freeDessertName: string | null;
     }>('/api/tokens/earn', {
       method: 'POST',
-      body: JSON.stringify({ kind, sourceLabel }),
-    }),
+      body: JSON.stringify({ kind, sourceLabel, knownTokens: latestTokens }),
+    });
+    latestTokens = res.tokens;
+    return res;
+  },
 
-  resetTokens: () =>
-    requestJson<{
+  resetTokens: async () => {
+    const res = await requestJson<{
       tokens: TokenSticker[];
       totalPoints: number;
       unlockedDiscountPct: number;
@@ -151,7 +171,10 @@ export const api = {
       freeDessertName: string | null;
     }>('/api/tokens/reset', {
       method: 'POST',
-    }),
+    });
+    latestTokens = res.tokens;
+    return res;
+  },
 
   sendOtp: (name: string, phone: string) =>
     requestJson<{ sent: boolean; demoOtp: string }>('/api/auth/send-otp', {
