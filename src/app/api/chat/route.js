@@ -10,13 +10,49 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const FREE_TIER_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+];
+
+function extractErrorDetails(err) {
+  let rawMsg = err instanceof Error ? err.message : String(err || 'Upstream service error');
+  let status = 502;
+  try {
+    const parsedErr = JSON.parse(rawMsg);
+    if (parsedErr?.error?.message) rawMsg = parsedErr.error.message;
+    if (typeof parsedErr?.error?.code === 'number') {
+      status = parsedErr.error.code;
+    }
+  } catch {
+    if (
+      rawMsg.includes('free tier is not available') ||
+      rawMsg.includes('PERMISSION_DENIED') ||
+      rawMsg.includes('403')
+    ) {
+      status = 403;
+    } else if (rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
+      status = 429;
+    } else if (rawMsg.includes('API_KEY_INVALID') || rawMsg.includes('API key not valid')) {
+      status = 400;
+    } else if (rawMsg.includes('NOT_FOUND') || rawMsg.includes('404')) {
+      status = 404;
+    }
+  }
+  return { rawMsg, status };
+}
+
 export async function POST(req) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
   if (!apiKey || apiKey === 'your_google_api_key_here') {
     return NextResponse.json(
       {
         error:
-          'GEMINI_API_KEY is missing. Add GEMINI_API_KEY to your .env file locally or in Vercel Environment Variables.',
+          'GEMINI_API_KEY is not set yet. Add Key = GEMINI_API_KEY in Vercel Environment Variables (or your local .env file) and redeploy.',
       },
       { status: 503 }
     );
@@ -84,109 +120,115 @@ export async function POST(req) {
 
   const validIds = new Set(catalogSummary.map((c) => c.id));
 
-  try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { 'User-Agent': 'aistudio-build' },
-      },
-    });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+    },
+  });
 
-    const historyText = history
-      .map((t) => `${t.role === 'user' ? 'Student' : 'Chef Savora'}: ${String(t.text).slice(0, 240)}`)
-      .join('\n');
+  const historyText = history
+    .map((t) => `${t.role === 'user' ? 'Student' : 'Chef Savora'}: ${String(t.text).slice(0, 240)}`)
+    .join('\n');
 
-    const prompt = [
-      `You are Chef Savora, a cheerful, warm, concise anime chef mascot helping a hungry campus user pick food without scrolling the whole menu.`,
-      `User mood: ${mood || 'not specified'}`,
-      `User craving: ${craving || 'not specified'}`,
-      message ? `User latest message: ${message}` : '',
-      historyText ? `Recent conversation:\n${historyText}` : '',
-      `ONLY recommend dish IDs that exist in this live Savora catalog JSON:\n${JSON.stringify(catalogSummary)}`,
-      `Pick 2 to 3 best matching dish IDs based on their mood, craving, budget, or dietary clue, and reply warmly in 2-3 crisp sentences mentioning prices in INR (₹).`,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+  const prompt = [
+    `You are Chef Savora, a cheerful, warm, concise anime chef mascot helping a hungry campus user pick food without scrolling the whole menu.`,
+    `User mood: ${mood || 'not specified'}`,
+    `User craving: ${craving || 'not specified'}`,
+    message ? `User latest message: ${message}` : '',
+    historyText ? `Recent conversation:\n${historyText}` : '',
+    `ONLY recommend dish IDs that exist in this live Savora catalog JSON:\n${JSON.stringify(catalogSummary)}`,
+    `Pick 2 to 3 best matching dish IDs based on their mood, craving, budget, or dietary clue, and reply warmly in 2-3 crisp sentences mentioning prices in INR (₹).`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            reply: {
-              type: Type.STRING,
-              description: 'Warm, upbeat 2-3 sentence chef recommendation message.',
-            },
-            recommendedIds: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-              description: '2 to 3 exact dish IDs from the provided Savora catalog.',
-            },
-            followUpQuestion: {
-              type: Type.STRING,
-              description: 'Optional short follow-up prompt (e.g., spicy or sweet next?).',
-            },
-          },
-          required: ['reply', 'recommendedIds'],
-        },
-      },
-    });
+  let lastErr = null;
 
-    const rawText = response.text || '{}';
-    const parsed = JSON.parse(rawText);
-
-    const recommendedIds = Array.isArray(parsed.recommendedIds)
-      ? parsed.recommendedIds.filter((id) => validIds.has(id)).slice(0, 3)
-      : [];
-
-    return NextResponse.json({
-      reply:
-        parsed.reply ||
-        'Chef Savora picked a few comforting dishes right from today’s kitchen batch!',
-      recommendedIds,
-      followUpQuestion: parsed.followUpQuestion || null,
-    });
-  } catch (err) {
-    let rawMsg = err instanceof Error ? err.message : 'Upstream service error';
-    let upstreamStatus = 502;
+  for (const model of FREE_TIER_MODELS) {
     try {
-      const parsedErr = JSON.parse(rawMsg);
-      if (parsedErr?.error?.message) rawMsg = parsedErr.error.message;
-      if (typeof parsedErr?.error?.code === 'number') {
-        upstreamStatus = parsedErr.error.code;
-      }
-    } catch {
-      if (rawMsg.includes('free tier is not available') || rawMsg.includes('PERMISSION_DENIED')) {
-        upstreamStatus = 403;
-      } else if (rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
-        upstreamStatus = 429;
-      }
-    }
-
-    const safeMsg = rawMsg.replace(/AIza[0-9A-Za-z_-]{10,}/g, '[redacted]').slice(0, 240);
-
-    if (upstreamStatus === 403 || upstreamStatus === 429) {
-      console.warn(`Chef Savora Gemini API (${upstreamStatus}):`, safeMsg);
-      return NextResponse.json(
-        {
-          error:
-            upstreamStatus === 403
-              ? 'Chef Savora requires an active Gemini API key with quota/billing in your .env or Vercel GEMINI_API_KEY variable.'
-              : 'Chef Savora is momentarily rate-limited by the Gemini API. Please try again in a few seconds.',
+      const response = await ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: 'Warm, upbeat 2-3 sentence chef recommendation message.',
+              },
+              recommendedIds: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: '2 to 3 exact dish IDs from the provided Savora catalog.',
+              },
+              followUpQuestion: {
+                type: Type.STRING,
+                description: 'Optional short follow-up prompt (e.g., spicy or sweet next?).',
+              },
+            },
+            required: ['reply', 'recommendedIds'],
+          },
         },
-        { status: upstreamStatus }
-      );
-    }
+      });
 
-    console.error('Chef Savora Gemini API error:', safeMsg);
+      const rawText = (response.text || '{}')
+        .replace(/^```json\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      const parsed = JSON.parse(rawText);
+
+      const recommendedIds = Array.isArray(parsed.recommendedIds)
+        ? parsed.recommendedIds.filter((id) => validIds.has(id)).slice(0, 3)
+        : [];
+
+      return NextResponse.json({
+        reply:
+          parsed.reply ||
+          'Chef Savora picked a few comforting dishes right from today’s kitchen batch!',
+        recommendedIds,
+        followUpQuestion: parsed.followUpQuestion || null,
+      });
+    } catch (err) {
+      lastErr = err;
+      const { status } = extractErrorDetails(err);
+      if (status === 400) {
+        break;
+      }
+    }
+  }
+
+  const { rawMsg, status: upstreamStatus } = extractErrorDetails(lastErr);
+  const safeMsg = rawMsg.replace(/(?:AIza|AQ\.)[0-9A-Za-z._-]{10,}/g, '[redacted]').slice(0, 260);
+
+  if (upstreamStatus === 403) {
+    console.warn('Chef Savora Gemini API (403):', safeMsg);
     return NextResponse.json(
       {
-        error: `Chef Savora AI unavailable: ${safeMsg}`,
+        error:
+          'Google returned 403 for this GEMINI_API_KEY ("free tier is not available for this project"). Create a free Google AI Studio key in a personal Gemini project at aistudio.google.com/apikey and set GEMINI_API_KEY in Vercel Environment Variables.',
       },
-      { status: 502 }
+      { status: 403 }
     );
   }
+
+  if (upstreamStatus === 429) {
+    console.warn('Chef Savora Gemini API (429):', safeMsg);
+    return NextResponse.json(
+      {
+        error: 'Gemini free-tier rate limit reached momentarily. Please wait a few seconds and try again.',
+      },
+      { status: 429 }
+    );
+  }
+
+  console.error('Chef Savora Gemini API error:', safeMsg);
+  return NextResponse.json(
+    {
+      error: `Chef Savora AI unavailable: ${safeMsg}`,
+    },
+    { status: upstreamStatus >= 400 && upstreamStatus < 600 ? upstreamStatus : 502 }
+  );
 }
