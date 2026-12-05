@@ -5,6 +5,7 @@ import { DishImage } from './DishImage.tsx';
 
 interface CrowdDropSectionProps {
   items: CrowdDropItem[];
+  isFirstBelowHero?: boolean;
   onJoinCraving: (id: string) => Promise<void>;
   onAddToCart: (item: CrowdDropItem) => void;
   onSelectDish: (item: CrowdDropItem) => void;
@@ -30,6 +31,7 @@ const CATEGORIES: ('All' | DishCategory)[] = [
 
 export function CrowdDropSection({
   items,
+  isFirstBelowHero = true,
   onJoinCraving,
   onAddToCart,
   onSelectDish,
@@ -89,7 +91,11 @@ export function CrowdDropSection({
   return (
     <section
       id="crowddrops"
-      className="relative -mt-8 rounded-t-[2.5rem] bg-[#FAF7F2] text-[#1A1310] pt-16 pb-20 border-t border-white/10"
+      className={
+        isFirstBelowHero
+          ? 'relative -mt-8 rounded-t-[2.5rem] bg-[#FAF7F2] text-[#1A1310] pt-16 pb-20 border-t border-white/10'
+          : 'bg-[#FAF7F2] text-[#1A1310] pt-16 pb-20 border-t border-black/5'
+      }
     >
       <div className="max-w-[1240px] mx-auto px-6">
         {/* Section Header */}

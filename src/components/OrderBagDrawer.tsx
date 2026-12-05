@@ -7,6 +7,8 @@ interface OrderBagDrawerProps {
   items: CartItem[];
   charityDiscountPct: number;
   tokenDiscountPct: number;
+  festivalDiscountPct?: number;
+  gameDiscountPct?: number;
   freeDessertName?: string | null;
   onClose: () => void;
   onUpdateQty: (id: string, delta: number) => void;
@@ -20,6 +22,8 @@ export function OrderBagDrawer({
   items,
   charityDiscountPct,
   tokenDiscountPct,
+  festivalDiscountPct = 0,
+  gameDiscountPct = 0,
   freeDessertName,
   onClose,
   onUpdateQty,
@@ -36,7 +40,12 @@ export function OrderBagDrawer({
   );
   const charitySavings = Math.round((subtotal * charityDiscountPct) / 100);
   const tokenSavings = Math.round((subtotal * tokenDiscountPct) / 100);
-  const totalExtraDiscount = Math.min(subtotal, charitySavings + tokenSavings);
+  const festivalSavings = Math.round((subtotal * festivalDiscountPct) / 100);
+  const gameSavings = Math.round((subtotal * gameDiscountPct) / 100);
+  const totalExtraDiscount = Math.min(
+    subtotal,
+    charitySavings + tokenSavings + festivalSavings + gameSavings
+  );
   const finalTotal = Math.max(0, subtotal - totalExtraDiscount);
   const totalSaved = Math.max(0, regularTotal - finalTotal);
 
@@ -164,6 +173,18 @@ export function OrderBagDrawer({
                 <div className="flex justify-between text-[#8E532E] font-medium">
                   <span>15-Token Sticker Reward ({tokenDiscountPct}%)</span>
                   <span className="font-mono-tabular">-₹{tokenSavings}</span>
+                </div>
+              )}
+              {festivalSavings > 0 && (
+                <div className="flex justify-between text-[#8E532E] font-medium">
+                  <span>Festive Season Discount ({festivalDiscountPct}%)</span>
+                  <span className="font-mono-tabular">-₹{festivalSavings}</span>
+                </div>
+              )}
+              {gameSavings > 0 && (
+                <div className="flex justify-between text-[#8E532E] font-medium">
+                  <span>Food Arcade Win Streak ({gameDiscountPct}%)</span>
+                  <span className="font-mono-tabular">-₹{gameSavings}</span>
                 </div>
               )}
               {freeDessertName && (

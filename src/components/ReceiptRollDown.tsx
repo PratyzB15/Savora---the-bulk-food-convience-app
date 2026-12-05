@@ -111,6 +111,18 @@ export function ReceiptRollDown({
                 <span className="font-mono-tabular">-₹{receipt.tokenDiscountAmount}</span>
               </div>
             )}
+            {(receipt.festivalDiscountAmount || 0) > 0 && (
+              <div className="flex justify-between text-[#8E532E]">
+                <span>Festive Tradition Discount</span>
+                <span className="font-mono-tabular">-₹{receipt.festivalDiscountAmount}</span>
+              </div>
+            )}
+            {(receipt.gameDiscountAmount || 0) > 0 && (
+              <div className="flex justify-between text-[#8E532E]">
+                <span>Food Arcade Win Streak Discount</span>
+                <span className="font-mono-tabular">-₹{receipt.gameDiscountAmount}</span>
+              </div>
+            )}
             {receipt.freeDessertName && (
               <div className="flex justify-between text-[#8E532E] font-medium">
                 <span>{receipt.freeDessertName}</span>

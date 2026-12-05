@@ -9,6 +9,10 @@ import type {
   TokenKind,
   TokenSticker,
   TiffinVendor,
+  GymMealItem,
+  FestivalCollection,
+  OrderRecoveryScenario,
+  PickupLocker,
 } from '../types/index.ts';
 
 
@@ -18,9 +22,20 @@ async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
-  const data = await response.json();
+  const rawText = await response.text();
+  let data: Record<string, unknown> = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      if (!response.ok) {
+        throw new Error(`Server returned HTTP ${response.status}. Please check API route availability.`);
+      }
+      throw new Error('Unexpected non-JSON response from server.');
+    }
+  }
   if (!response.ok) {
-    throw new Error(data.error || 'Request failed');
+    throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${response.status})`);
   }
   return data as T;
 }
@@ -30,6 +45,29 @@ let latestSplits: GroupSplitRecord[] = [];
 
 export const api = {
   getCrowdDrops: () => requestJson<{ items: CrowdDropItem[] }>('/api/crowddrops'),
+
+  getExtras: () =>
+    requestJson<{
+      gymMeals: GymMealItem[];
+      festivalCollections: FestivalCollection[];
+      recoveryScenarios: OrderRecoveryScenario[];
+      pickupLockers: PickupLocker[];
+    }>('/api/extras'),
+
+  askChefSavora: (payload: {
+    mood?: string;
+    craving?: string;
+    message?: string;
+    history?: { role: 'user' | 'assistant'; text: string }[];
+  }) =>
+    requestJson<{
+      reply: string;
+      recommendedIds: string[];
+      followUpQuestion: string | null;
+    }>('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   createCrowdDrop: (payload: {
     name: string;
@@ -188,3 +226,4 @@ export const api = {
       body: JSON.stringify({ phone, otp }),
     }),
 };
+

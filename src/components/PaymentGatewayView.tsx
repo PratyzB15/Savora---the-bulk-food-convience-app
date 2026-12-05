@@ -14,6 +14,8 @@ interface PaymentGatewayViewProps {
   items: CartItem[];
   charityDiscountPct: number;
   tokenDiscountPct: number;
+  festivalDiscountPct?: number;
+  gameDiscountPct?: number;
   freeDessertName?: string | null;
   splitUserShare?: number | null;
   onBack: () => void;
@@ -26,6 +28,8 @@ export function PaymentGatewayView({
   items,
   charityDiscountPct,
   tokenDiscountPct,
+  festivalDiscountPct = 0,
+  gameDiscountPct = 0,
   freeDessertName,
   splitUserShare,
   onBack,
@@ -45,9 +49,11 @@ export function PaymentGatewayView({
   const batchSavings = Math.max(0, regularPriceTotal - bagSubtotal);
   const charityDiscountAmount = Math.round((bagSubtotal * charityDiscountPct) / 100);
   const tokenDiscountAmount = Math.round((bagSubtotal * tokenDiscountPct) / 100);
+  const festivalDiscountAmount = Math.round((bagSubtotal * festivalDiscountPct) / 100);
+  const gameDiscountAmount = Math.round((bagSubtotal * gameDiscountPct) / 100);
   const totalCombinedDiscount = Math.min(
     bagSubtotal,
-    charityDiscountAmount + tokenDiscountAmount
+    charityDiscountAmount + tokenDiscountAmount + festivalDiscountAmount + gameDiscountAmount
   );
   const netOrderPayable = Math.max(0, bagSubtotal - totalCombinedDiscount);
   const finalRequiredToPay =
@@ -88,6 +94,8 @@ export function PaymentGatewayView({
         batchSavings,
         charityDiscountAmount,
         tokenDiscountAmount,
+        festivalDiscountAmount,
+        gameDiscountAmount,
         freeDessertName: freeDessertName || null,
         totalDiscountReceived: batchSavings + totalCombinedDiscount,
         requiredToPay: finalRequiredToPay,
@@ -295,6 +303,18 @@ export function PaymentGatewayView({
                 <div className="flex justify-between text-[#E89B6C]">
                   <span>15-Token Sticker Reward ({tokenDiscountPct}%)</span>
                   <span className="font-mono-tabular">-₹{tokenDiscountAmount}</span>
+                </div>
+              )}
+              {festivalDiscountAmount > 0 && (
+                <div className="flex justify-between text-[#E89B6C]">
+                  <span>Festive Season Discount ({festivalDiscountPct}%)</span>
+                  <span className="font-mono-tabular">-₹{festivalDiscountAmount}</span>
+                </div>
+              )}
+              {gameDiscountAmount > 0 && (
+                <div className="flex justify-between text-[#E89B6C]">
+                  <span>Food Arcade Win Streak ({gameDiscountPct}%)</span>
+                  <span className="font-mono-tabular">-₹{gameDiscountAmount}</span>
                 </div>
               )}
               {freeDessertName && (

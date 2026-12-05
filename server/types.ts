@@ -1,5 +1,8 @@
 export type DishCategory = 'Mains' | 'Biryani & Bowls' | 'Bakery & Snacks';
 
+export type PriceBracketFilter = 'all' | 'under100' | 'under250' | 'under500';
+export type RatingSortOrder = 'featured' | 'highest' | 'lowest';
+
 export interface IngredientNote {
   name: string;
   origin: string;
@@ -47,6 +50,7 @@ export interface SurplusItem {
   pickupWindow: string;
   consumeBy: string;
   fulfillment: ('Shop Pickup' | 'App Delivery')[];
+  rating?: number;
 }
 
 export interface SurpriseBag {
@@ -92,11 +96,20 @@ export interface NgoPartner {
 
 export interface CartItem {
   id: string;
-  sourceType: 'crowddrop' | 'surplus' | 'surprise' | 'charity';
+  sourceType:
+    | 'crowddrop'
+    | 'surplus'
+    | 'surprise'
+    | 'charity'
+    | 'gym'
+    | 'festival'
+    | 'recovery'
+    | 'scheduled';
   title: string;
   vendor: string;
   unitPrice: number;
   regularUnitPrice: number;
+  festiveUnitPrice?: number;
   quantity: number;
   fulfillment: 'Shop Pickup' | 'App Delivery' | 'NGO Direct Dispatch';
   pickupWindow?: string;
@@ -153,6 +166,8 @@ export interface ReceiptData {
   batchSavings: number;
   charityDiscountAmount: number;
   tokenDiscountAmount: number;
+  festivalDiscountAmount?: number;
+  gameDiscountAmount?: number;
   freeDessertName?: string | null;
   totalDiscountReceived: number;
   requiredToPay: number;
@@ -189,4 +204,81 @@ export interface UserProfile {
   location: string;
 }
 
+export type GymMealCategory = 'Protein Bowls' | 'Protein Milkshakes' | 'Low-Cal Salads';
 
+export interface GymMealItem {
+  id: string;
+  name: string;
+  cafe: string;
+  category: GymMealCategory;
+  description: string;
+  imageUrl: string;
+  regularPrice: number;
+  price: number;
+  proteinGrams: number;
+  calories: number;
+  carbsGrams: number;
+  fatGrams: number;
+  rating: number;
+  prepTime: string;
+  badges: string[];
+}
+
+export interface FestivalDish {
+  id: string;
+  name: string;
+  vendor: string;
+  regionTag: string;
+  description: string;
+  imageUrl: string;
+  regularPrice: number;
+  festivePrice: number;
+  rating: number;
+  dietaryTag: 'Pure Veg' | 'Festive Special';
+}
+
+export interface FestivalCollection {
+  id: string;
+  festivalName: string;
+  seasonLabel: string;
+  calendarDates: string[];
+  displayDateLabel: string;
+  traditionalFoodsList: string[];
+  festiveDiscountPct: number;
+  greetingLine: string;
+  dishes: FestivalDish[];
+}
+
+export interface RecoveryAlternative {
+  id: string;
+  restaurant: string;
+  dishName: string;
+  price: number;
+  etaMinutes: number;
+  portionLabel: string;
+  distanceKm: number;
+  rating: number;
+  matchScore: number;
+  imageUrl: string;
+}
+
+export interface OrderRecoveryScenario {
+  id: string;
+  originalOrderTime: string;
+  cancelledAfterMinutes: number;
+  originalRestaurant: string;
+  originalDish: string;
+  originalAmountPaid: number;
+  paymentMethodLabel: string;
+  originalPortion: string;
+  cancellationReason: string;
+  alternatives: RecoveryAlternative[];
+}
+
+export interface PickupLocker {
+  id: string;
+  name: string;
+  walkingMinutes: number;
+  nearBuilding: string;
+  hotBoxAvailable: boolean;
+}

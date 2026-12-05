@@ -91,35 +91,35 @@ export function HeroSemicircle({
     >
       {/* Left Editorial Column inside centered max-w container (pointer-events-none on wrapper so right semicircle receives clicks) */}
       <div className="max-w-[1240px] w-full mx-auto px-6 relative z-20 pointer-events-none">
-        <div className="lg:w-[41%] xl:w-[42%] pointer-events-auto">
+        <div className="lg:w-[46%] xl:w-[47%] pointer-events-auto">
           <p className="text-xs uppercase tracking-[0.2em] text-[#D89B72] mb-3.5">
             Savora · Collective Dining, Homemade Tiffins &amp; Food Rescue
           </p>
 
           <h1
-            className="font-display text-4xl sm:text-5xl lg:text-[3.1rem] leading-[1.08] font-semibold text-[#FAF7F2] mb-5"
+            className="font-display text-4xl sm:text-5xl lg:text-[3.05rem] leading-[1.08] font-semibold text-[#FAF7F2] mb-5"
             style={{ textWrap: 'balance' }}
           >
             Cravings United. Homemade Comfort. Unbeatable Prices.
           </h1>
 
-          <p className="text-sm sm:text-base text-[#D8CEC2] leading-relaxed max-w-lg mb-7">
-            Pool orders with friends to unlock <strong className="text-[#FAF7F2]">CrowdDrop</strong>{' '}
-            kitchen deals, rescue freshly baked{' '}
-            <strong className="text-[#FAF7F2]">surplus treats</strong> before closing, or unwrap a{' '}
-            <strong className="text-[#E89B6C]">Mystery Surprise Bag</strong>—a thrilling
-            chef-curated treasure box of artisan pastries, warm mains, and secret cafe favorites at
-            up to 60% off where half the joy is the delicious reveal at your door. Plus subscribe to
-            daily <strong className="text-[#FAF7F2]">homely dabba tiffins</strong>, fund{' '}
-            <strong className="text-[#FAF7F2]">NGO charity meals</strong> for extra discounts, and{' '}
-            <strong className="text-[#FAF7F2]">split group bills</strong> in one tap.
+          <p className="text-sm sm:text-base text-[#D8CEC2] leading-relaxed max-w-xl mb-7">
+            Why pay full price or eat alone when your whole campus eats better together? Team up on
+            live <strong className="text-[#FAF7F2]">CrowdDrops</strong>, chase{' '}
+            <strong className="text-[#E89B6C]">Surprise Bags &amp; After-7PM Fresh</strong> drops
+            straight from evening ovens, hit fitness goals with{' '}
+            <strong className="text-[#FAF7F2]">46g Protein Gym Bowls</strong>, and lock in daily{' '}
+            <strong className="text-[#FAF7F2]">homemade tiffins</strong> or authentic{' '}
+            <strong className="text-[#FAF7F2]">festival feasts</strong> on your own clock. Even a
+            last-minute kitchen cancellation gets rescued in minutes—while winning Arcade streaks,
+            funding NGO meals, and splitting group bills in a tap.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 mb-7">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-7">
             <button
               type="button"
               onClick={onExploreCrowdDrops}
-              className="inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#C86832] hover:bg-[#B45824] text-white font-medium text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4.5 py-3 rounded-full bg-[#C86832] hover:bg-[#B45824] text-white font-medium text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Explore CrowdDrops</span>
               <ArrowRight className="w-4 h-4" />
@@ -128,7 +128,7 @@ export function HeroSemicircle({
             <button
               type="button"
               onClick={onExploreSurplus}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-white/20 hover:border-[#C86832] text-[#FAF7F2] font-medium text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4.5 py-3 rounded-full border border-white/20 hover:border-[#C86832] text-[#FAF7F2] font-medium text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Surprise Bags</span>
             </button>
@@ -136,7 +136,7 @@ export function HeroSemicircle({
             <button
               type="button"
               onClick={onOpenSignUp}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#FAF7F2] hover:bg-[#EFE8DD] text-[#1A1310] font-semibold text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4.5 py-3 rounded-full bg-[#FAF7F2] hover:bg-[#EFE8DD] text-[#1A1310] font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {userProfile ? (
                 <>
@@ -164,7 +164,7 @@ export function HeroSemicircle({
           )}
 
           {/* Concise proof strip — unboxed typographic hierarchy */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-5 border-t border-white/10 max-w-xl">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-4 pt-5 border-t border-white/10 max-w-2xl">
             <div>
               <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">38%</p>
               <p className="text-xs text-[#B5A99B] mt-1">Avg CrowdDrop savings</p>
@@ -182,6 +182,22 @@ export function HeroSemicircle({
             <div>
               <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">7-Day</p>
               <p className="text-xs text-[#B5A99B] mt-1">Homemade tiffin plans</p>
+            </div>
+            <div>
+              <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">46g</p>
+              <p className="text-xs text-[#B5A99B] mt-1">Protein gym bowls &amp; shakes</p>
+            </div>
+            <div>
+              <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">32</p>
+              <p className="text-xs text-[#B5A99B] mt-1">Indian festival kitchens</p>
+            </div>
+            <div>
+              <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">20% Off</p>
+              <p className="text-xs text-[#B5A99B] mt-1">Food Arcade win streaks</p>
+            </div>
+            <div>
+              <p className="font-mono-tabular text-2xl font-semibold text-[#FAF7F2]">15 Min</p>
+              <p className="text-xs text-[#B5A99B] mt-1">Auto order recovery ETA</p>
             </div>
           </div>
         </div>

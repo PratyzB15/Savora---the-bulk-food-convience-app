@@ -91,17 +91,18 @@ export function SurplusRescueSection({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div className="max-w-xl">
             <p className="text-xs uppercase tracking-[0.18em] text-[#8E532E] font-medium mb-2">
-              02. Zero-Waste Bakery & Kitchen Rescue
+              Fresh Closing-Hour Batches · Available Only After 7:00 PM
             </p>
             <h2
               className="font-display text-3xl sm:text-4xl font-semibold text-[#1A1310]"
               style={{ textWrap: 'balance' }}
             >
-              Surplus Rescue & Surprise Bags
+              After-7PM Fresh Kitchens &amp; Surprise Bags
             </h2>
             <p className="text-sm sm:text-base text-[#594E45] mt-2">
-              Local bakeries list unsold fresh batches before closing with crystal-clear pickup and
-              consume-by times. Choose exact items or grab a discounted Surprise Bag mystery box.
+              Available exclusively after 7:00 PM — partner bakeries &amp; kitchens release
+              same-day oven-fresh evening batches before closing, never stale or leftover. Pick
+              exact items or unlock a discounted Surprise Bag.
             </p>
           </div>
 
@@ -116,7 +117,7 @@ export function SurplusRescueSection({
                     : 'text-[#594E45] hover:text-[#1A1310]'
                 }`}
               >
-                Exact Surplus Items
+                7PM+ Fresh Batches
               </button>
               <button
                 type="button"

@@ -1,5 +1,7 @@
 export type {
   DishCategory,
+  PriceBracketFilter,
+  RatingSortOrder,
   IngredientNote,
   AllergenAlternative,
   CrowdDropItem,
@@ -17,4 +19,11 @@ export type {
   TiffinDayMenu,
   TiffinVendor,
   UserProfile,
+  GymMealCategory,
+  GymMealItem,
+  FestivalDish,
+  FestivalCollection,
+  RecoveryAlternative,
+  OrderRecoveryScenario,
+  PickupLocker,
 } from '../../server/types.ts';
