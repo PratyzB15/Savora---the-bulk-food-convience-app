@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Plus, Send, Sparkles, X } from 'lucide-react';
 import { api } from '../services/api.ts';
 import type {
@@ -29,10 +29,12 @@ interface ChatMessage {
 }
 
 const MOOD_CHIPS = [
+  'Happy & Celebratory',
+  'Upset / Cheer Me Up',
   'Cozy & Comfort',
+  'Stressed / Late Night',
+  'Tired & Low Energy',
   'Gym Focused',
-  'Exam Stress / Late Night',
-  'Festive Mood',
   'Budget Under ₹100',
 ];
 
@@ -42,6 +44,16 @@ const CRAVING_CHIPS = [
   'Sweet / Mithai',
   'High Protein / Shake',
   'Crispy Bakery Snack',
+];
+
+const CUISINE_CHIPS = [
+  'Indian',
+  'Thai',
+  'Chinese',
+  'Lebanese',
+  'Continental',
+  'Bakery & Cafe',
+  'Any Cuisine',
 ];
 
 export function AnimeChefChatbot({
@@ -55,15 +67,23 @@ export function AnimeChefChatbot({
   const [showCallout, setShowCallout] = useState(true);
   const [mood, setMood] = useState('');
   const [craving, setCraving] = useState('');
+  const [cuisine, setCuisine] = useState('');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'chef-intro',
       role: 'assistant',
-      text: "Konnichiwa & Namaste! I'm Chef Savora. Tell me two quick things — how's your mood and what are you craving — and I'll pick the best dishes for you right away!",
+      text: "Konnichiwa & Namaste! I'm Chef Savora. Pick your mood, craving & cuisine — or just type what you feel like eating — and I'll suggest the best dishes right away!",
     },
   ]);
+
+  useEffect(() => {
+    if (isOpen) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages, loading, isOpen]);
 
   const lookupDish = (id: string): CartItem | null => {
     const cd = crowdDrops.find((d) => d.id === id);
@@ -134,10 +154,21 @@ export function AnimeChefChatbot({
     return null;
   };
 
-  const askChef = async (nextMood: string, nextCraving: string, userMessage: string) => {
+  const askChef = async (
+    nextMood: string,
+    nextCraving: string,
+    nextCuisine: string,
+    userMessage: string
+  ) => {
+    const summaryParts = [
+      nextMood ? `Mood: ${nextMood}` : null,
+      nextCraving ? `Craving: ${nextCraving}` : null,
+      nextCuisine ? `Cuisine: ${nextCuisine}` : null,
+    ].filter(Boolean);
+
     const userDisplay =
       userMessage ||
-      `Mood: ${nextMood || 'Any'} · Craving: ${nextCraving || 'Surprise me!'}`;
+      (summaryParts.length > 0 ? summaryParts.join(' · ') : 'Surprise me with tasty picks!');
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -153,8 +184,9 @@ export function AnimeChefChatbot({
       const res = await api.askChefSavora({
         mood: nextMood,
         craving: nextCraving,
+        cuisine: nextCuisine,
         message: userMessage,
-        history: nextHistory.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+        history: nextHistory.slice(-4).map((m) => ({ role: m.role, text: m.text })),
       });
 
       setMessages((prev) => [
@@ -186,10 +218,10 @@ export function AnimeChefChatbot({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if ((!input.trim() && !mood && !craving) || loading) return;
+    if ((!input.trim() && !mood && !craving && !cuisine) || loading) return;
     const msg = input.trim();
     setInput('');
-    askChef(mood, craving, msg);
+    askChef(mood, craving, cuisine, msg);
   };
 
   return (
@@ -291,8 +323,8 @@ export function AnimeChefChatbot({
             </button>
           </div>
 
-          {/* 2-Question Quick Selector */}
-          <div className="bg-[#F2ECE3] px-4 py-3 border-b border-black/10 space-y-2.5">
+          {/* Mood, Craving & Cuisine Selector */}
+          <div className="bg-[#F2ECE3] px-4 py-2.5 border-b border-black/10 space-y-2 max-h-[215px] overflow-y-auto">
             <div>
               <p className="text-[11px] font-semibold text-[#8E532E] mb-1">
                 1. How is your mood?
@@ -302,8 +334,8 @@ export function AnimeChefChatbot({
                   <button
                     key={m}
                     type="button"
-                    onClick={() => setMood(m)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                    onClick={() => setMood((prev) => (prev === m ? '' : m))}
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       mood === m
                         ? 'bg-[#1C1410] text-[#FAF7F2]'
                         : 'bg-white text-[#594E45] hover:bg-[#E4DACB]'
@@ -324,13 +356,8 @@ export function AnimeChefChatbot({
                   <button
                     key={c}
                     type="button"
-                    onClick={() => {
-                      setCraving(c);
-                      if (mood) {
-                        askChef(mood, c, '');
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                    onClick={() => setCraving((prev) => (prev === c ? '' : c))}
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       craving === c
                         ? 'bg-[#C86832] text-white'
                         : 'bg-white text-[#594E45] hover:bg-[#E4DACB]'
@@ -342,11 +369,33 @@ export function AnimeChefChatbot({
               </div>
             </div>
 
-            {(mood || craving) && (
+            <div>
+              <p className="text-[11px] font-semibold text-[#8E532E] mb-1">
+                3. Which cuisine?
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CUISINE_CHIPS.map((cu) => (
+                  <button
+                    key={cu}
+                    type="button"
+                    onClick={() => setCuisine((prev) => (prev === cu ? '' : cu))}
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      cuisine === cu
+                        ? 'bg-[#7f4e1e] text-white'
+                        : 'bg-white text-[#594E45] hover:bg-[#E4DACB]'
+                    }`}
+                  >
+                    {cu}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(mood || craving || cuisine) && (
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => askChef(mood, craving, '')}
+                onClick={() => askChef(mood, craving, cuisine, '')}
                 className="w-full py-2 rounded-full bg-[#C86832] hover:bg-[#B45824] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {loading ? 'Chef Savora is checking kitchens...' : 'Suggest My Dishes Now'}
@@ -355,7 +404,7 @@ export function AnimeChefChatbot({
           </div>
 
           {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[160px] max-h-[240px]">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[150px] max-h-[225px]">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -419,6 +468,7 @@ export function AnimeChefChatbot({
                 <span>Chef Savora is tasting matches...</span>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           {/* Input Bar */}

@@ -18,26 +18,38 @@ import type {
 
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  const rawText = await response.text();
-  let data: Record<string, unknown> = {};
-  if (rawText) {
-    try {
-      data = JSON.parse(rawText) as Record<string, unknown>;
-    } catch {
-      if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status}. Please check API route availability.`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      ...options,
+    });
+    const rawText = await response.text();
+    let data: Record<string, unknown> = {};
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        if (!response.ok) {
+          throw new Error(`Server returned HTTP ${response.status}. Please check API route availability.`);
+        }
+        throw new Error('Unexpected non-JSON response from server.');
       }
-      throw new Error('Unexpected non-JSON response from server.');
     }
+    if (!response.ok) {
+      throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${response.status})`);
+    }
+    return data as T;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Chef Savora took too long to respond. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  if (!response.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${response.status})`);
-  }
-  return data as T;
 }
 
 let latestTokens: TokenSticker[] = [];
@@ -57,6 +69,7 @@ export const api = {
   askChefSavora: (payload: {
     mood?: string;
     craving?: string;
+    cuisine?: string;
     message?: string;
     history?: { role: 'user' | 'assistant'; text: string }[];
   }) =>

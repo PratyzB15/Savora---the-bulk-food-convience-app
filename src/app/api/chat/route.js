@@ -9,13 +9,16 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 const FREE_TIER_MODELS = [
   'gemini-4-hydrogen',
-  'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
   'gemini-3.1-flash-lite',
 ];
+
+let cachedWorkingModel = null;
 
 function extractErrorDetails(err) {
   let rawMsg = err instanceof Error ? err.message : String(err || 'Upstream service error');
@@ -39,9 +42,20 @@ function extractErrorDetails(err) {
       status = 400;
     } else if (rawMsg.includes('NOT_FOUND') || rawMsg.includes('404')) {
       status = 404;
+    } else if (rawMsg.includes('timed out')) {
+      status = 504;
     }
   }
   return { rawMsg, status };
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Upstream Gemini request timed out')), ms)
+    ),
+  ]);
 }
 
 export async function POST(req) {
@@ -67,58 +81,41 @@ export async function POST(req) {
 
   const mood = typeof body?.mood === 'string' ? body.mood.slice(0, 80).trim() : '';
   const craving = typeof body?.craving === 'string' ? body.craving.slice(0, 120).trim() : '';
+  const cuisine = typeof body?.cuisine === 'string' ? body.cuisine.slice(0, 80).trim() : '';
   const message = typeof body?.message === 'string' ? body.message.slice(0, 400).trim() : '';
-  const history = Array.isArray(body?.history) ? body.history.slice(-6) : [];
+  const history = Array.isArray(body?.history) ? body.history.slice(-4) : [];
 
-  if (!mood && !craving && !message) {
+  if (!mood && !craving && !cuisine && !message) {
     return NextResponse.json(
-      { error: 'Please share your mood, craving, or question for Chef Savora.' },
+      { error: 'Please share your mood, craving, cuisine, or question for Chef Savora.' },
       { status: 400 }
     );
   }
 
-  const catalogSummary = [
-    ...crowdDrops.map((d) => ({
-      id: d.id,
-      section: 'CrowdDrops',
-      name: d.name,
-      vendor: d.restaurant,
-      price: d.dropPrice,
-      calories: d.calories,
-      description: d.description,
-    })),
-    ...gymMeals.map((g) => ({
-      id: g.id,
-      section: 'Gym & Protein',
-      name: g.name,
-      vendor: g.cafe,
-      price: g.price,
-      calories: g.calories,
-      proteinGrams: g.proteinGrams,
-      description: g.description,
-    })),
-    ...festivalCollections.flatMap((f) =>
-      f.dishes.map((fd) => ({
-        id: fd.id,
-        section: `Festival (${f.festivalName})`,
-        name: fd.name,
-        vendor: fd.vendor,
-        price: fd.regularPrice,
-        festivePackPrice: fd.festivePrice,
-        description: fd.description,
-      }))
+  const catalogLines = [
+    ...crowdDrops.map(
+      (d) => `${d.id}|CrowdDrop|${d.name}|${d.vendor || d.restaurant}|₹${d.dropPrice}|${d.category}`
     ),
-    ...surplusItems.map((s) => ({
-      id: s.id,
-      section: 'Surplus Rescue',
-      name: s.name,
-      vendor: s.bakeryName,
-      price: s.discountedPrice,
-      description: s.description,
-    })),
+    ...gymMeals.map(
+      (g) => `${g.id}|Gym|${g.name}|${g.cafe}|₹${g.price}|${g.proteinGrams}g protein`
+    ),
+    ...festivalCollections.flatMap((f) =>
+      f.dishes.map(
+        (fd) =>
+          `${fd.id}|Festival:${f.festivalName}|${fd.name}|${fd.vendor}|₹${fd.regularPrice}`
+      )
+    ),
+    ...surplusItems.map(
+      (s) => `${s.id}|After7PM|${s.name}|${s.bakeryName}|₹${s.discountedPrice}`
+    ),
   ];
 
-  const validIds = new Set(catalogSummary.map((c) => c.id));
+  const validIds = new Set([
+    ...crowdDrops.map((d) => d.id),
+    ...gymMeals.map((g) => g.id),
+    ...festivalCollections.flatMap((f) => f.dishes.map((fd) => fd.id)),
+    ...surplusItems.map((s) => s.id),
+  ]);
 
   const ai = new GoogleGenAI({
     apiKey,
@@ -128,51 +125,59 @@ export async function POST(req) {
   });
 
   const historyText = history
-    .map((t) => `${t.role === 'user' ? 'Student' : 'Chef Savora'}: ${String(t.text).slice(0, 240)}`)
+    .map((t) => `${t.role === 'user' ? 'Student' : 'Chef'}: ${String(t.text).slice(0, 160)}`)
     .join('\n');
 
   const prompt = [
-    `You are Chef Savora, a cheerful, warm, concise anime chef mascot helping a hungry campus user pick food without scrolling the whole menu.`,
-    `User mood: ${mood || 'not specified'}`,
-    `User craving: ${craving || 'not specified'}`,
-    message ? `User latest message: ${message}` : '',
-    historyText ? `Recent conversation:\n${historyText}` : '',
-    `ONLY recommend dish IDs that exist in this live Savora catalog JSON:\n${JSON.stringify(catalogSummary)}`,
-    `Pick 2 to 3 best matching dish IDs based on their mood, craving, budget, or dietary clue, and reply warmly in 2-3 crisp sentences mentioning prices in INR (₹).`,
+    `You are Chef Savora, a cheerful, warm, concise anime chef mascot helping a user pick food right now.`,
+    message ? `PRIORITY — User latest typed request: "${message}"` : '',
+    `Selected mood: ${mood || 'not specified'}`,
+    `Selected craving: ${craving || 'not specified'}`,
+    `Preferred cuisine: ${cuisine || 'any'}`,
+    historyText ? `Recent chat:\n${historyText}` : '',
+    `Catalog (id|section|name|vendor|price|note):\n${catalogLines.join('\n')}`,
+    `Pick 2 to 3 BEST matching dish IDs strictly from the catalog above (never invent IDs). If the user typed a specific taste/mood (like spicy or upset), prioritize their typed request first. If their preferred cuisine (e.g. Thai/Chinese/Lebanese) isn't listed verbatim, warmly note the closest bold-flavored/comfort matches from the live menu. Reply in 2-3 crisp sentences with INR (₹) prices.`,
   ]
     .filter(Boolean)
     .join('\n\n');
 
+  const modelsToTry = cachedWorkingModel
+    ? [cachedWorkingModel, ...FREE_TIER_MODELS.filter((m) => m !== cachedWorkingModel)]
+    : FREE_TIER_MODELS;
+
   let lastErr = null;
 
-  for (const model of FREE_TIER_MODELS) {
+  for (const model of modelsToTry) {
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              reply: {
-                type: Type.STRING,
-                description: 'Warm, upbeat 2-3 sentence chef recommendation message.',
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: {
+                  type: Type.STRING,
+                  description: 'Warm, upbeat 2-3 sentence chef recommendation message.',
+                },
+                recommendedIds: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: '2 to 3 exact dish IDs from the provided Savora catalog.',
+                },
+                followUpQuestion: {
+                  type: Type.STRING,
+                  description: 'Optional short follow-up prompt (e.g., spicy or sweet next?).',
+                },
               },
-              recommendedIds: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: '2 to 3 exact dish IDs from the provided Savora catalog.',
-              },
-              followUpQuestion: {
-                type: Type.STRING,
-                description: 'Optional short follow-up prompt (e.g., spicy or sweet next?).',
-              },
+              required: ['reply', 'recommendedIds'],
             },
-            required: ['reply', 'recommendedIds'],
           },
-        },
-      });
+        }),
+        8500
+      );
 
       const rawText = (response.text || '{}')
         .replace(/^```json\s*/i, '')
@@ -184,6 +189,8 @@ export async function POST(req) {
         ? parsed.recommendedIds.filter((id) => validIds.has(id)).slice(0, 3)
         : [];
 
+      cachedWorkingModel = model;
+
       return NextResponse.json({
         reply:
           parsed.reply ||
@@ -193,6 +200,9 @@ export async function POST(req) {
       });
     } catch (err) {
       lastErr = err;
+      if (cachedWorkingModel === model) {
+        cachedWorkingModel = null;
+      }
       const { rawMsg, status } = extractErrorDetails(err);
       if (
         status === 400 &&
