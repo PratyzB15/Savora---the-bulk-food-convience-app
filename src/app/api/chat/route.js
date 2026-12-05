@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
 
 const FREE_TIER_MODELS = [
   'gemini-4-hydrogen',
-  'gemini-3.1-flash-lite',
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
+  'gemini-3.1-flash-lite',
 ];
 
 function extractErrorDetails(err) {
@@ -193,8 +193,11 @@ export async function POST(req) {
       });
     } catch (err) {
       lastErr = err;
-      const { status } = extractErrorDetails(err);
-      if (status === 400) {
+      const { rawMsg, status } = extractErrorDetails(err);
+      if (
+        status === 400 &&
+        (rawMsg.includes('API_KEY_INVALID') || rawMsg.includes('API key not valid'))
+      ) {
         break;
       }
     }
@@ -208,7 +211,7 @@ export async function POST(req) {
     return NextResponse.json(
       {
         error:
-          'Google returned 403 for this GEMINI_API_KEY ("free tier is not available for this project"). Create a free Google AI Studio key in a personal Gemini project at aistudio.google.com/apikey and set GEMINI_API_KEY in Vercel Environment Variables.',
+          'Google blocked free-tier access on this specific Google Cloud project. Go to aistudio.google.com/apikey -> click "Create API key" -> choose "Create API key in new project", then paste that new AIza... key into Vercel GEMINI_API_KEY and redeploy.',
       },
       { status: 403 }
     );
